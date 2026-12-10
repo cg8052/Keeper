@@ -1226,7 +1226,7 @@ async def kinklist_command(
     RESET = "\u001b[0m"
     BAR_CHAR = "━"  # smoother continuous bar
 
-    lines = [f"📝 {target.display_name}'s Kink List\n"]
+    lines = [f"📝 {target.display_name}'s Kink List  (v3.1)\n"]
     has_any = False
 
     def strip_ansi(s: str) -> str:
@@ -1257,7 +1257,7 @@ async def kinklist_command(
         return
 
     # Arrange categories into rows of 3 columns
-    col_width = 28
+    col_width = 32
     for i in range(0, len(category_blocks), 3):
         group = category_blocks[i:i+3]
         # Find the tallest column in this group
