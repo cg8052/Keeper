@@ -1214,18 +1214,17 @@ async def kinklist_command(
         )
         return
 
-    # ANSI colors + bar lengths for an infographic style
+    # ANSI colors + bar lengths for an infographic style (closer to classic kinklist visuals)
     RATING_STYLE = {
-        "Cravings":   ("\u001b[1;91m", 10),  # bright red, full bar
-        "Favorite":   ("\u001b[1;33m", 8),   # bright yellow
-        "Like":       ("\u001b[1;32m", 6),   # bright green
-        "Indifferent":("\u001b[0;37m", 4),   # light gray
-        "Maybe":      ("\u001b[1;34m", 3),   # bright blue
-        "Limit":      ("\u001b[1;31m", 1),   # red, short bar
+        "Cravings":   ("\u001b[1;91m", 12),  # bright red, longest
+        "Favorite":   ("\u001b[1;33m", 10),  # bright yellow
+        "Like":       ("\u001b[1;32m", 8),   # bright green
+        "Indifferent":("\u001b[0;37m", 6),   # light gray/white
+        "Maybe":      ("\u001b[1;34m", 4),   # bright blue
+        "Limit":      ("\u001b[1;31m", 2),   # red, short
     }
     RESET = "\u001b[0m"
-    BAR_CHAR = "█"
-    EMPTY_CHAR = "░"
+    BAR_CHAR = "━"  # smoother continuous bar
 
     lines = [f"📝 {target.display_name}'s Kink List\n"]
     has_any = False
@@ -1234,14 +1233,13 @@ async def kinklist_command(
         for item, rating in ratings.items():
             if rating == "Not Entered" or rating not in RATING_STYLE:
                 continue
-            color, filled = RATING_STYLE[rating]
-            bar = BAR_CHAR * filled + EMPTY_CHAR * (10 - filled)
-            # Pad item name so bars line up
-            name = item[:18].ljust(18)
-            cat_lines.append(f"  {name} {color}{bar}{RESET}")
+            color, length = RATING_STYLE[rating]
+            bar = BAR_CHAR * length
+            name = item[:20].ljust(20)
+            cat_lines.append(f"{name} {color}{bar}{RESET}")
             has_any = True
         if cat_lines:
-            lines.append(f"\u001b[1;35m{cat}{RESET}")
+            lines.append(f"\u001b[1;35m▌ {cat}{RESET}")
             lines.extend(cat_lines)
             lines.append("")
 
@@ -1252,11 +1250,11 @@ async def kinklist_command(
         )
         return
 
-    # Legend
-    lines.append("\u001b[1;37mLegend:{RESET}")
-    for rating, (color, filled) in RATING_STYLE.items():
-        bar = BAR_CHAR * filled + EMPTY_CHAR * (10 - filled)
-        lines.append(f"  {color}{bar}{RESET}  {rating}")
+    # Compact legend
+    lines.append("\u001b[1;37m── Legend ──{RESET}")
+    for rating, (color, length) in RATING_STYLE.items():
+        bar = BAR_CHAR * length
+        lines.append(f"{color}{bar}{RESET}  {rating}")
 
     ansi_block = "```ansi\n" + "\n".join(lines).rstrip() + "\n```"
     if len(ansi_block) > 1900:
