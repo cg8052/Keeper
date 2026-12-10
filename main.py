@@ -1255,11 +1255,26 @@ async def kinklist_command(
         )
         return
 
-    ansi_block = "```ansi\n" + "\n".join(lines).rstrip() + "\n```"
-    if len(ansi_block) > 1900:
-        ansi_block = ansi_block[:1900] + "\n... (truncated)\n```"
+    # Split into multiple messages if needed (Discord limit ~2000 chars) so nothing is truncated
+    full_text = "\n".join(lines).rstrip()
+    chunks = []
+    current = ""
+    for line in full_text.split("\n"):
+        candidate = current + ("\n" if current else "") + line
+        if len("```ansi\n" + candidate + "\n```") > 1900:
+            if current:
+                chunks.append(current)
+            current = line
+        else:
+            current = candidate
+    if current:
+        chunks.append(current)
 
-    await interaction.response.send_message(ansi_block, ephemeral=True)
+    # Send first chunk as the interaction response, rest as followups
+    first = "```ansi\n" + chunks[0] + "\n```"
+    await interaction.response.send_message(first, ephemeral=True)
+    for chunk in chunks[1:]:
+        await interaction.followup.send("```ansi\n" + chunk + "\n```", ephemeral=True)
 
 
 @bot.tree.command(name="counts", description="See a user's counts and last-click times on a counter")
