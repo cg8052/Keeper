@@ -1226,7 +1226,7 @@ async def kinklist_command(
     RESET = "\u001b[0m"
     BAR_CHAR = "━"  # smoother continuous bar
 
-    lines = [f"📝 {target.display_name}'s Kink List  (v3.2)\n"]
+    lines = [f"📝 {target.display_name}'s Kink List  (v3.3)\n"]
     has_any = False
 
     def strip_ansi(s: str) -> str:
@@ -1275,8 +1275,30 @@ async def kinklist_command(
             lines.append("".join(row_parts).rstrip())
         lines.append("")  # blank line between rows of categories
 
-    ansi_block = "```ansi\n" + "\n".join(lines).rstrip() + "\n```"
-    await interaction.response.send_message(ansi_block, ephemeral=True)
+    # Build message chunks that only split between complete category groups
+    # so no category is ever cut off mid-way.
+    header = lines[0]
+    body_lines = lines[1:]
+
+    chunks = []
+    current_lines = [header]
+    for line in body_lines:
+        # A blank line marks the end of a category-group row
+        test = "```ansi\n" + "\n".join(current_lines + [line]) + "\n```"
+        if len(test) > 1900 and len(current_lines) > 1:
+            chunks.append("\n".join(current_lines).rstrip())
+            current_lines = [line] if line.strip() else []
+        else:
+            current_lines.append(line)
+    if current_lines:
+        chunks.append("\n".join(current_lines).rstrip())
+
+    # Send first as the response, rest as followups
+    first = "```ansi\n" + chunks[0] + "\n```"
+    await interaction.response.send_message(first, ephemeral=True)
+    for chunk in chunks[1:]:
+        if chunk.strip():
+            await interaction.followup.send("```ansi\n" + chunk + "\n```", ephemeral=True)
 
 
 @bot.tree.command(name="counts", description="See a user's counts and last-click times on a counter")
