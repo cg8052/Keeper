@@ -1233,32 +1233,21 @@ async def kinklist_command(
         import re
         return re.sub(r"\x1b\[[0-9;]*m", "", s)
 
+    # Build a list of category blocks: each is a list of lines for that category
+    category_blocks = []
     for cat, ratings in data.items():
-        entries = []
+        block_lines = []
         for item, rating in ratings.items():
             if rating == "Not Entered" or rating not in RATING_STYLE:
                 continue
             color, length = RATING_STYLE[rating]
             bar = BAR_CHAR * length
-            name = item[:18]
-            entries.append((name, f"{color}{bar}{RESET}"))
+            name = item[:14].ljust(14)
+            block_lines.append(f"{name} {color}{bar}{RESET}")
             has_any = True
-        if entries:
-            lines.append(f"\u001b[1;35m▌ {cat}{RESET}")
-            # Two columns: pair items and pad by visual width (ignoring ANSI codes)
-            col_width = 36
-            for i in range(0, len(entries), 2):
-                name1, bar1 = entries[i]
-                left = f"{name1.ljust(18)} {bar1}"
-                left_visual = strip_ansi(left)
-                pad = max(1, col_width - len(left_visual))
-                if i + 1 < len(entries):
-                    name2, bar2 = entries[i + 1]
-                    right = f"{name2.ljust(18)} {bar2}"
-                    lines.append(left + (" " * pad) + right)
-                else:
-                    lines.append(left)
-            lines.append("")
+        if block_lines:
+            header = f"\u001b[1;35m▌ {cat}{RESET}"
+            category_blocks.append([header] + block_lines)
 
     if not has_any:
         await interaction.response.send_message(
@@ -1266,6 +1255,25 @@ async def kinklist_command(
             ephemeral=True,
         )
         return
+
+    # Arrange categories into rows of 3 columns
+    col_width = 28
+    for i in range(0, len(category_blocks), 3):
+        group = category_blocks[i:i+3]
+        # Find the tallest column in this group
+        max_height = max(len(b) for b in group)
+        for row in range(max_height):
+            row_parts = []
+            for block in group:
+                if row < len(block):
+                    cell = block[row]
+                    visual_len = len(strip_ansi(cell))
+                    pad = max(1, col_width - visual_len)
+                    row_parts.append(cell + (" " * pad))
+                else:
+                    row_parts.append(" " * col_width)
+            lines.append("".join(row_parts).rstrip())
+        lines.append("")  # blank line between rows of categories
 
     # Split into multiple messages if needed (Discord limit ~2000 chars) so nothing is truncated
     full_text = "\n".join(lines).rstrip()
