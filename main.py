@@ -685,35 +685,25 @@ class KinkListItemView(discord.ui.View):
 
     @discord.ui.button(label="Done / Save", style=discord.ButtonStyle.success, row=4)
     async def done(self, interaction: discord.Interaction, button: discord.ui.Button):
-        # Public announcement so everyone sees the update.
+        # Public (non-ephemeral) announcement in the broadcast channel.
         msg = f"📝 **{interaction.user.display_name}** updated their kink list."
 
-        # Always try the channel the interaction happened in first
         sent = False
-        if interaction.channel is not None:
+        for cfg in BUTTON_CONFIG.values():
+            bid = cfg.get("broadcast_channel_id")
+            if not bid:
+                continue
             try:
-                await interaction.channel.send(msg)
-                sent = True
+                channel = await resolve_broadcast_channel(interaction.client, bid)
+                if channel is not None:
+                    await channel.send(msg)  # normal channel message, not ephemeral
+                    sent = True
+                    break
             except Exception as e:
-                print(f"[kinklist] Failed to announce in interaction channel: {e}")
-
-        # Also try any configured broadcast channel
-        if not sent:
-            for cfg in BUTTON_CONFIG.values():
-                bid = cfg.get("broadcast_channel_id")
-                if not bid:
-                    continue
-                try:
-                    resolved = await resolve_broadcast_channel(interaction.client, bid)
-                    if resolved is not None:
-                        await resolved.send(msg)
-                        sent = True
-                        break
-                except Exception as e:
-                    print(f"[kinklist] Failed to announce in broadcast channel {bid}: {e}")
+                print(f"[kinklist] Failed to send announcement to broadcast channel {bid}: {e}")
 
         if not sent:
-            print("[kinklist] Could not send public announcement in any channel.")
+            print("[kinklist] No broadcast channel configured or send failed.")
 
         await interaction.response.edit_message(
             content="✅ Kink list saved! Use `/kinklist` to view it anytime.",
