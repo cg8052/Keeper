@@ -685,13 +685,25 @@ class KinkListItemView(discord.ui.View):
 
     @discord.ui.button(label="Done / Save", style=discord.ButtonStyle.success, row=4)
     async def done(self, interaction: discord.Interaction, button: discord.ui.Button):
-        # Small public announcement in the channel (not ephemeral)
+        # Public announcement so everyone sees the update.
+        # Prefer a configured broadcast channel (same one other buttons use),
+        # otherwise fall back to the channel the counter message is in.
+        announce_channel = interaction.channel
         try:
-            await interaction.channel.send(
-                f"📝 **{interaction.user.display_name}** updated their kink list."
-            )
-        except (discord.Forbidden, discord.HTTPException):
-            pass  # Don't fail the save if we can't announce
+            # Look for any button that has a broadcast_channel_id set
+            for cfg in BUTTON_CONFIG.values():
+                bid = cfg.get("broadcast_channel_id")
+                if bid:
+                    resolved = await resolve_broadcast_channel(interaction.client, bid)
+                    if resolved is not None:
+                        announce_channel = resolved
+                        break
+            if announce_channel is not None:
+                await announce_channel.send(
+                    f"📝 **{interaction.user.display_name}** updated their kink list."
+                )
+        except (discord.Forbidden, discord.HTTPException, AttributeError):
+            pass  # Don't fail the save if announcement can't be sent
 
         await interaction.response.edit_message(
             content="✅ Kink list saved! Use `/kinklist` to view it anytime.",
