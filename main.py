@@ -324,8 +324,17 @@ _user_data_store: dict = load_user_data()
 def get_persisted_user(user_id: int) -> dict:
     return _user_data_store.setdefault(str(user_id), _empty_user_record())
 
-# Ratings matching kinklist.win
+# Ratings matching kinklist.win, with emoji for visual distinction in dropdowns
 KINK_RATINGS = ["Not Entered", "Cravings", "Favorite", "Like", "Indifferent", "Maybe", "Limit"]
+RATING_EMOJI = {
+    "Not Entered": "⬜",
+    "Cravings": "🔴",
+    "Favorite": "🟡",
+    "Like": "🟢",
+    "Indifferent": "⚪",
+    "Maybe": "🔵",
+    "Limit": "🟥",
+}
 
 # Structured categories inspired by kinklist.win (subset for Discord component limits)
 KINK_CATEGORIES = {
@@ -631,7 +640,10 @@ class KinkRatingSelect(discord.ui.Select):
         # the option label ("Not Entered") instead of the placeholder, which
         # hides the subject name. Placeholder stays visible until the user picks.
         options = [
-            discord.SelectOption(label=r, value=r)
+            discord.SelectOption(
+                label=f"{RATING_EMOJI.get(r, '')} {r}",
+                value=r,
+            )
             for r in KINK_RATINGS
         ]
         super().__init__(
@@ -1202,17 +1214,46 @@ async def kinklist_command(
         )
         return
 
-    embed = discord.Embed(
-        title=f"📝 {target.display_name}'s Kink List",
-        color=discord.Color.purple(),
-    )
+    # ANSI color codes supported inside Discord ```ansi blocks
+    RATING_COLORS = {
+        "Cravings": "\u001b[1;91m",      # bright red
+        "Favorite": "\u001b[1;33m",      # bright yellow
+        "Like": "\u001b[1;32m",          # bright green
+        "Indifferent": "\u001b[0;37m",   # light gray
+        "Maybe": "\u001b[1;34m",         # bright blue
+        "Limit": "\u001b[1;31m",         # red
+        "Not Entered": "\u001b[0;90m",   # dark gray
+    }
+    RESET = "\u001b[0m"
+
+    lines = [f"📝 {target.display_name}'s Kink List\n"]
+    has_any = False
     for cat, ratings in data.items():
-        lines = [f"**{item}**: {rating}" for item, rating in ratings.items() if rating != "Not Entered"]
-        if lines:
-            embed.add_field(name=cat, value="\n".join(lines[:10]) + ("\n..." if len(lines) > 10 else ""), inline=False)
-    if not embed.fields:
-        embed.description = "No ratings set yet (all still Not Entered)."
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+        cat_lines = []
+        for item, rating in ratings.items():
+            if rating == "Not Entered":
+                continue
+            color = RATING_COLORS.get(rating, "")
+            cat_lines.append(f"  {color}{item}: {rating}{RESET}")
+            has_any = True
+        if cat_lines:
+            lines.append(f"\u001b[1;35m{cat}{RESET}")
+            lines.extend(cat_lines)
+            lines.append("")
+
+    if not has_any:
+        await interaction.response.send_message(
+            f"{target.display_name} has no ratings set yet (all still Not Entered).",
+            ephemeral=True,
+        )
+        return
+
+    ansi_block = "```ansi\n" + "\n".join(lines).rstrip() + "\n```"
+    # Discord message limit is 2000; truncate if needed
+    if len(ansi_block) > 1900:
+        ansi_block = ansi_block[:1900] + "\n... (truncated)\n```"
+
+    await interaction.response.send_message(ansi_block, ephemeral=True)
 
 
 @bot.tree.command(name="counts", description="See a user's counts and last-click times on a counter")
