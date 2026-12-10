@@ -1228,6 +1228,11 @@ async def kinklist_command(
 
     lines = [f"📝 {target.display_name}'s Kink List\n"]
     has_any = False
+
+    def strip_ansi(s: str) -> str:
+        import re
+        return re.sub(r"\x1b\[[0-9;]*m", "", s)
+
     for cat, ratings in data.items():
         entries = []
         for item, rating in ratings.items():
@@ -1235,17 +1240,24 @@ async def kinklist_command(
                 continue
             color, length = RATING_STYLE[rating]
             bar = BAR_CHAR * length
-            name = item[:16].ljust(16)
-            entries.append(f"{name} {color}{bar}{RESET}")
+            name = item[:18]
+            entries.append((name, f"{color}{bar}{RESET}"))
             has_any = True
         if entries:
             lines.append(f"\u001b[1;35m▌ {cat}{RESET}")
-            # Pair into two columns
+            # Two columns: pair items and pad by visual width (ignoring ANSI codes)
+            col_width = 36
             for i in range(0, len(entries), 2):
-                left = entries[i]
-                right = entries[i + 1] if i + 1 < len(entries) else ""
-                # Pad left column so right column lines up
-                lines.append(f"{left}    {right}".rstrip())
+                name1, bar1 = entries[i]
+                left = f"{name1.ljust(18)} {bar1}"
+                left_visual = strip_ansi(left)
+                pad = max(1, col_width - len(left_visual))
+                if i + 1 < len(entries):
+                    name2, bar2 = entries[i + 1]
+                    right = f"{name2.ljust(18)} {bar2}"
+                    lines.append(left + (" " * pad) + right)
+                else:
+                    lines.append(left)
             lines.append("")
 
     if not has_any:
@@ -1270,7 +1282,6 @@ async def kinklist_command(
     if current:
         chunks.append(current)
 
-    # Send first chunk as the interaction response, rest as followups
     first = "```ansi\n" + chunks[0] + "\n```"
     await interaction.response.send_message(first, ephemeral=True)
     for chunk in chunks[1:]:
