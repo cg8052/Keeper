@@ -1214,27 +1214,31 @@ async def kinklist_command(
         )
         return
 
-    # ANSI color codes supported inside Discord ```ansi blocks
-    RATING_COLORS = {
-        "Cravings": "\u001b[1;91m",      # bright red
-        "Favorite": "\u001b[1;33m",      # bright yellow
-        "Like": "\u001b[1;32m",          # bright green
-        "Indifferent": "\u001b[0;37m",   # light gray
-        "Maybe": "\u001b[1;34m",         # bright blue
-        "Limit": "\u001b[1;31m",         # red
-        "Not Entered": "\u001b[0;90m",   # dark gray
+    # ANSI colors + bar lengths for an infographic style
+    RATING_STYLE = {
+        "Cravings":   ("\u001b[1;91m", 10),  # bright red, full bar
+        "Favorite":   ("\u001b[1;33m", 8),   # bright yellow
+        "Like":       ("\u001b[1;32m", 6),   # bright green
+        "Indifferent":("\u001b[0;37m", 4),   # light gray
+        "Maybe":      ("\u001b[1;34m", 3),   # bright blue
+        "Limit":      ("\u001b[1;31m", 1),   # red, short bar
     }
     RESET = "\u001b[0m"
+    BAR_CHAR = "█"
+    EMPTY_CHAR = "░"
 
     lines = [f"📝 {target.display_name}'s Kink List\n"]
     has_any = False
     for cat, ratings in data.items():
         cat_lines = []
         for item, rating in ratings.items():
-            if rating == "Not Entered":
+            if rating == "Not Entered" or rating not in RATING_STYLE:
                 continue
-            color = RATING_COLORS.get(rating, "")
-            cat_lines.append(f"  {color}{item}: {rating}{RESET}")
+            color, filled = RATING_STYLE[rating]
+            bar = BAR_CHAR * filled + EMPTY_CHAR * (10 - filled)
+            # Pad item name so bars line up
+            name = item[:18].ljust(18)
+            cat_lines.append(f"  {name} {color}{bar}{RESET}")
             has_any = True
         if cat_lines:
             lines.append(f"\u001b[1;35m{cat}{RESET}")
@@ -1248,8 +1252,13 @@ async def kinklist_command(
         )
         return
 
+    # Legend
+    lines.append("\u001b[1;37mLegend:{RESET}")
+    for rating, (color, filled) in RATING_STYLE.items():
+        bar = BAR_CHAR * filled + EMPTY_CHAR * (10 - filled)
+        lines.append(f"  {color}{bar}{RESET}  {rating}")
+
     ansi_block = "```ansi\n" + "\n".join(lines).rstrip() + "\n```"
-    # Discord message limit is 2000; truncate if needed
     if len(ansi_block) > 1900:
         ansi_block = ansi_block[:1900] + "\n... (truncated)\n```"
 
