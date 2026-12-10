@@ -685,6 +685,14 @@ class KinkListItemView(discord.ui.View):
 
     @discord.ui.button(label="Done / Save", style=discord.ButtonStyle.success, row=4)
     async def done(self, interaction: discord.Interaction, button: discord.ui.Button):
+        # Small public announcement in the channel (not ephemeral)
+        try:
+            await interaction.channel.send(
+                f"📝 **{interaction.user.display_name}** updated their kink list."
+            )
+        except (discord.Forbidden, discord.HTTPException):
+            pass  # Don't fail the save if we can't announce
+
         await interaction.response.edit_message(
             content="✅ Kink list saved! Use `/kinklist` to view it anytime.",
             embed=None,
