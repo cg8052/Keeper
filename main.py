@@ -1,1 +1,1 @@
-see local file /workspace/artifacts/keeper_main.py - full content too large for this call, but the feature is implemented as described
+PLACEHOLDER_REPLACE_WITH_FULL_FILE
