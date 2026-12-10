@@ -1226,7 +1226,7 @@ async def kinklist_command(
     RESET = "\u001b[0m"
     BAR_CHAR = "━"  # smoother continuous bar
 
-    lines = [f"📝 {target.display_name}'s Kink List  (v3.3)\n"]
+    lines = [f"📝 {target.display_name}'s Kink List  (v3.4)\n"]
     has_any = False
 
     def strip_ansi(s: str) -> str:
@@ -1256,49 +1256,36 @@ async def kinklist_command(
         )
         return
 
-    # Arrange categories into rows of 3 columns
+    # Arrange into 3x3 blocks (9 categories per message)
     col_width = 26
-    for i in range(0, len(category_blocks), 3):
-        group = category_blocks[i:i+3]
-        # Find the tallest column in this group
-        max_height = max(len(b) for b in group)
-        for row in range(max_height):
-            row_parts = []
-            for block in group:
-                if row < len(block):
-                    cell = block[row]
-                    visual_len = len(strip_ansi(cell))
-                    pad = max(1, col_width - visual_len)
-                    row_parts.append(cell + (" " * pad))
-                else:
-                    row_parts.append(" " * col_width)
-            lines.append("".join(row_parts).rstrip())
-        lines.append("")  # blank line between rows of categories
+    pages = []
+    for page_start in range(0, len(category_blocks), 9):
+        page_blocks = category_blocks[page_start:page_start + 9]
+        page_lines = []
+        for row_start in range(0, len(page_blocks), 3):
+            group = page_blocks[row_start:row_start + 3]
+            max_height = max(len(b) for b in group)
+            for row in range(max_height):
+                row_parts = []
+                for block in group:
+                    if row < len(block):
+                        cell = block[row]
+                        visual_len = len(strip_ansi(cell))
+                        pad = max(1, col_width - visual_len)
+                        row_parts.append(cell + (" " * pad))
+                    else:
+                        row_parts.append(" " * col_width)
+                page_lines.append("".join(row_parts).rstrip())
+            page_lines.append("")
+        pages.append(page_lines)
 
-    # Build message chunks that only split between complete category groups
-    # so no category is ever cut off mid-way.
+    # Send each 3x3 page as its own message
     header = lines[0]
-    body_lines = lines[1:]
-
-    chunks = []
-    current_lines = [header]
-    for line in body_lines:
-        # A blank line marks the end of a category-group row
-        test = "```ansi\n" + "\n".join(current_lines + [line]) + "\n```"
-        if len(test) > 1900 and len(current_lines) > 1:
-            chunks.append("\n".join(current_lines).rstrip())
-            current_lines = [line] if line.strip() else []
-        else:
-            current_lines.append(line)
-    if current_lines:
-        chunks.append("\n".join(current_lines).rstrip())
-
-    # Send first as the response, rest as followups
-    first = "```ansi\n" + chunks[0] + "\n```"
-    await interaction.response.send_message(first, ephemeral=True)
-    for chunk in chunks[1:]:
-        if chunk.strip():
-            await interaction.followup.send("```ansi\n" + chunk + "\n```", ephemeral=True)
+    first_page = "```ansi\n" + header + "\n" + "\n".join(pages[0]).rstrip() + "\n```"
+    await interaction.response.send_message(first_page, ephemeral=True)
+    for page in pages[1:]:
+        content = "```ansi\n" + "\n".join(page).rstrip() + "\n```"
+        await interaction.followup.send(content, ephemeral=True)
 
 
 @bot.tree.command(name="counts", description="See a user's counts and last-click times on a counter")
