@@ -1216,17 +1216,17 @@ async def kinklist_command(
 
     # ANSI colors + bar lengths for an infographic style (closer to classic kinklist visuals)
     RATING_STYLE = {
-        "Cravings":   ("\u001b[1;91m", 12),  # bright red, longest
-        "Favorite":   ("\u001b[1;33m", 10),  # bright yellow
-        "Like":       ("\u001b[1;32m", 8),   # bright green
-        "Indifferent":("\u001b[0;37m", 6),   # light gray/white
-        "Maybe":      ("\u001b[1;34m", 4),   # bright blue
-        "Limit":      ("\u001b[1;31m", 2),   # red, short
+        "Cravings":   ("\u001b[1;91m", 8),
+        "Favorite":   ("\u001b[1;33m", 6),
+        "Like":       ("\u001b[1;32m", 5),
+        "Indifferent":("\u001b[0;37m", 4),
+        "Maybe":      ("\u001b[1;34m", 3),
+        "Limit":      ("\u001b[1;31m", 2),
     }
     RESET = "\u001b[0m"
     BAR_CHAR = "━"  # smoother continuous bar
 
-    lines = [f"📝 {target.display_name}'s Kink List  (v3.1)\n"]
+    lines = [f"📝 {target.display_name}'s Kink List  (v3.2)\n"]
     has_any = False
 
     def strip_ansi(s: str) -> str:
@@ -1242,7 +1242,7 @@ async def kinklist_command(
                 continue
             color, length = RATING_STYLE[rating]
             bar = BAR_CHAR * length
-            name = item[:14].ljust(14)
+            name = item[:12].ljust(12)
             block_lines.append(f"{name} {color}{bar}{RESET}")
             has_any = True
         if block_lines:
@@ -1257,7 +1257,7 @@ async def kinklist_command(
         return
 
     # Arrange categories into rows of 3 columns
-    col_width = 32
+    col_width = 26
     for i in range(0, len(category_blocks), 3):
         group = category_blocks[i:i+3]
         # Find the tallest column in this group
@@ -1275,25 +1275,8 @@ async def kinklist_command(
             lines.append("".join(row_parts).rstrip())
         lines.append("")  # blank line between rows of categories
 
-    # Split into multiple messages if needed (Discord limit ~2000 chars) so nothing is truncated
-    full_text = "\n".join(lines).rstrip()
-    chunks = []
-    current = ""
-    for line in full_text.split("\n"):
-        candidate = current + ("\n" if current else "") + line
-        if len("```ansi\n" + candidate + "\n```") > 1900:
-            if current:
-                chunks.append(current)
-            current = line
-        else:
-            current = candidate
-    if current:
-        chunks.append(current)
-
-    first = "```ansi\n" + chunks[0] + "\n```"
-    await interaction.response.send_message(first, ephemeral=True)
-    for chunk in chunks[1:]:
-        await interaction.followup.send("```ansi\n" + chunk + "\n```", ephemeral=True)
+    ansi_block = "```ansi\n" + "\n".join(lines).rstrip() + "\n```"
+    await interaction.response.send_message(ansi_block, ephemeral=True)
 
 
 @bot.tree.command(name="counts", description="See a user's counts and last-click times on a counter")
