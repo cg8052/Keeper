@@ -1250,12 +1250,6 @@ async def kinklist_command(
         )
         return
 
-    # Compact legend
-    lines.append("\u001b[1;37m── Legend ──{RESET}")
-    for rating, (color, length) in RATING_STYLE.items():
-        bar = BAR_CHAR * length
-        lines.append(f"{color}{bar}{RESET}  {rating}")
-
     ansi_block = "```ansi\n" + "\n".join(lines).rstrip() + "\n```"
     if len(ansi_block) > 1900:
         ansi_block = ansi_block[:1900] + "\n... (truncated)\n```"
