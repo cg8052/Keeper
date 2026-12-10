@@ -1229,18 +1229,23 @@ async def kinklist_command(
     lines = [f"📝 {target.display_name}'s Kink List\n"]
     has_any = False
     for cat, ratings in data.items():
-        cat_lines = []
+        entries = []
         for item, rating in ratings.items():
             if rating == "Not Entered" or rating not in RATING_STYLE:
                 continue
             color, length = RATING_STYLE[rating]
             bar = BAR_CHAR * length
-            name = item[:20].ljust(20)
-            cat_lines.append(f"{name} {color}{bar}{RESET}")
+            name = item[:16].ljust(16)
+            entries.append(f"{name} {color}{bar}{RESET}")
             has_any = True
-        if cat_lines:
+        if entries:
             lines.append(f"\u001b[1;35m▌ {cat}{RESET}")
-            lines.extend(cat_lines)
+            # Pair into two columns
+            for i in range(0, len(entries), 2):
+                left = entries[i]
+                right = entries[i + 1] if i + 1 < len(entries) else ""
+                # Pad left column so right column lines up
+                lines.append(f"{left}    {right}".rstrip())
             lines.append("")
 
     if not has_any:
