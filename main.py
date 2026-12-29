@@ -354,6 +354,9 @@ CATEGORY_EMOJI = {
     "Misc. Fetish": "✨",
     "Pain": "🔥",
 }
+
+# Structured categories based on adhesivecheese classic kinklist
+KINK_CATEGORIES = {
     "Bodies": ["Skinny", "Chubby", "Small breasts", "Large breasts", "Small cocks", "Large cocks"],
     "Clothing": ["Clothed sex", "Lingerie", "Stockings", "Heels", "Leather", "Latex", "Uniform / costume", "Cross-dressing"],
     "Groupings": ["You and 1 male", "You and 1 female", "You and MtF trans", "You and FtM trans", "You and 1 male, 1 female", "You and 2 males", "You and 2 females", "Orgy"],
