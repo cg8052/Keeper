@@ -296,7 +296,7 @@ USER_DATA_PATH = Path(__file__).parent / "user_data.json"
 
 
 def _empty_user_record() -> dict:
-    return {"soft_counts": {}, "lifetime_counts": {}, "toggle_states": {}, "last_click": {}}
+    return {"soft_counts": {}, "lifetime_counts": {}, "toggle_states": {}, "last_click": {}, "kinklist": {}, "kinklist_private": False}
 
 
 def load_user_data() -> dict:
@@ -323,6 +323,79 @@ _user_data_store: dict = load_user_data()
 
 def get_persisted_user(user_id: int) -> dict:
     return _user_data_store.setdefault(str(user_id), _empty_user_record())
+
+# Ratings matching adhesivecheese kinklist
+KINK_RATINGS = ["Not Entered", "Favorite", "Like", "Indifferent", "Maybe", "Limit"]
+RATING_EMOJI = {
+    "Not Entered": "⬜",
+    "Favorite": "🟡",
+    "Like": "🟢",
+    "Indifferent": "⚪",
+    "Maybe": "🔵",
+    "Limit": "🟥",
+}
+
+# Flavor emojis for each category
+CATEGORY_EMOJI = {
+    "Bodies": "🧍",
+    "Clothing": "👗",
+    "Groupings": "👥",
+    "General": "💕",
+    "Ass play": "🍑",
+    "Restrictive": "⛓️",
+    "Toys": "🧸",
+    "Domination": "👑",
+    "No consent": "⚠️",
+    "Taboo": "🚫",
+    "Surrealism": "🦄",
+    "Fluids": "💧",
+    "Degradation": "🗣️",
+    "Touch & Stimulation": "✋",
+    "Misc. Fetish": "✨",
+    "Pain": "🔥",
+}
+
+# Structured categories based on adhesivecheese classic kinklist
+KINK_CATEGORIES = {
+    "Bodies": ["Skinny", "Chubby", "Small breasts", "Large breasts", "Small cocks", "Large cocks"],
+    "Clothing": ["Clothed sex", "Lingerie", "Stockings", "Heels", "Leather", "Latex", "Uniform / costume", "Cross-dressing"],
+    "Groupings": ["You and 1 male", "You and 1 female", "You and MtF trans", "You and FtM trans", "You and 1 male, 1 female", "You and 2 males", "You and 2 females", "Orgy"],
+    "General": ["Romance / Affection", "Handjob / Fingering", "Blowjob", "Deep throat", "Swallowing", "Facials", "Cunnilingus", "Face-sitting", "Edging", "Teasing"],
+    "Ass play": ["Anal toys", "Anal sex/pegging", "Rimming", "Double penetration", "Anal fisting"],
+    "Restrictive": ["Gag", "Collar", "Leash", "Chastity", "Bondage (Light)", "Bondage (Heavy)", "Encasement"],
+    "Toys": ["Dildos", "Plugs", "Vibrators", "Sounding"],
+    "Domination": ["General Dom / General Sub", "Domestic servitude", "Slavery", "Pet play", "DD/lg, MD/lb", "Discipline", "Begging", "Forced orgasm", "Orgasm control", "Orgasm denial", "Power exchange"],
+    "No consent": ["Non-con / rape", "Blackmail / coercion", "Kidnapping", "Drugs", "Alcohol", "Sleep play"],
+    "Taboo": ["Incest", "Age Gap", "Interracial", "Raceplay", "Bestiality", "Necrophilia", "Cheating", "Exhibitionism", "Voyeurism"],
+    "Surrealism": ["Futanari/Futa", "Furry", "Vore", "Transformation", "Tentacles", "Monster or Alien", "Ghost"],
+    "Fluids": ["Blood", "Watersports", "Scat", "Lactation", "Diapers", "Cum play"],
+    "Degradation": ["Glory hole", "Name calling", "Humiliation"],
+    "Touch & Stimulation": ["Cock/Pussy worship", "Ass worship", "Foot play", "Tickling", "Sensation play", "Electro stimulation"],
+    "Misc. Fetish": ["Fisting", "Gangbang", "Breath play", "Impregnation", "Pregnancy", "Feminization", "Cuckold / Cuckquean"],
+    "Pain": ["Light pain", "Heavy pain", "Nipple clamps", "Clothes pins", "Caning", "Flogging", "Gagging / Choking", "Beating", "Spanking", "Cock/Pussy slapping", "Cock/Pussy torture", "Hot Wax", "Scratching", "Biting", "Cutting"],
+}
+
+def get_kinklist(user_id: int) -> dict:
+    return get_persisted_user(user_id).get("kinklist", {})
+
+def is_kinklist_private(user_id: int) -> bool:
+    return get_persisted_user(user_id).get("kinklist_private", False)
+
+def set_kinklist_private(user_id: int, private: bool) -> None:
+    entry = get_persisted_user(user_id)
+    entry["kinklist_private"] = private
+    save_user_data()
+
+def set_kink_rating(user_id: int, category: str, item: str, rating: str) -> None:
+    entry = get_persisted_user(user_id)
+    if "kinklist" not in entry:
+        entry["kinklist"] = {}
+    if category not in entry["kinklist"]:
+        entry["kinklist"][category] = {}
+    entry["kinklist"][category][item] = rating
+    save_user_data()
+
+
 
 
 def sync_user_to_store(state: "CounterState", user_id: int) -> None:
@@ -586,6 +659,152 @@ class CounterState:
         return f"-# Last updated • {discord.utils.format_dt(datetime.now(timezone.utc), style='f')}"
 
 
+
+class KinkRatingSelect(discord.ui.Select):
+    def __init__(self, user_id: int, category: str, item: str, current: str):
+        self.user_id = user_id
+        self.category = category
+        self.item = item
+        # Do NOT set default=True. If any option is defaulted, Discord shows
+        # the option label ("Not Entered") instead of the placeholder, which
+        # hides the subject name. Placeholder stays visible until the user picks.
+        options = [
+            discord.SelectOption(
+                label=f"{RATING_EMOJI.get(r, '')} {r}",
+                value=r,
+            )
+            for r in KINK_RATINGS
+        ]
+        super().__init__(
+            placeholder=f"{item}  ·  {current}",
+            options=options,
+            min_values=1,
+            max_values=1,
+        )
+
+    async def callback(self, interaction: discord.Interaction):
+        rating = self.values[0]
+        set_kink_rating(self.user_id, self.category, self.item, rating)
+        # Refresh the view so the placeholder updates with the new rating
+        view = KinkListItemView(self.user_id, self.category)
+        items = KINK_CATEGORIES.get(self.category, [])[:4]
+        item_list = "\n".join(f"**{i+1}.** {item}" for i, item in enumerate(items))
+        embed = discord.Embed(
+            title=f"📝 {CATEGORY_EMOJI.get(self.category, '')} {self.category}".strip(),
+            description=(
+                f"Updated **{self.item}** → **{rating}**\n\n"
+                f"**Subjects on this page:**\n{item_list}"
+            ),
+            color=discord.Color.purple(),
+        )
+        await interaction.response.edit_message(embed=embed, view=view)
+
+
+class KinkListItemView(discord.ui.View):
+    def __init__(self, user_id: int, category: str):
+        super().__init__(timeout=300)
+        self.user_id = user_id
+        self.category = category
+        items = KINK_CATEGORIES.get(category, [])
+        current_ratings = get_kinklist(user_id).get(category, {})
+        # Discord limit: max 5 action rows. Show up to 4 items + back/done buttons.
+        self._shown_items = items[:4]
+        for item in self._shown_items:
+            current = current_ratings.get(item, "Not Entered")
+            self.add_item(KinkRatingSelect(user_id, category, item, current))
+        # Note: if more than 4 items, user may need multiple visits or we can page later.
+
+    @discord.ui.button(label="← Back to Categories", style=discord.ButtonStyle.secondary, row=4)
+    async def back(self, interaction: discord.Interaction, button: discord.ui.Button):
+        view = KinkListCategoryView(self.user_id)
+        embed = discord.Embed(
+            title="📝 Kink List Configurator",
+            description="Select a category to continue configuring.",
+            color=discord.Color.purple(),
+        )
+        await interaction.response.edit_message(embed=embed, view=view)
+
+    @discord.ui.button(label="Done / Save", style=discord.ButtonStyle.success, row=4)
+    async def done(self, interaction: discord.Interaction, button: discord.ui.Button):
+        # Public (non-ephemeral) announcement in the broadcast channel.
+        msg = f"📝 **{interaction.user.display_name}** updated their kink list."
+
+        sent = False
+        for cfg in BUTTON_CONFIG.values():
+            bid = cfg.get("broadcast_channel_id")
+            if not bid:
+                continue
+            try:
+                channel = await resolve_broadcast_channel(interaction.client, bid)
+                if channel is not None:
+                    await channel.send(msg)  # normal channel message, not ephemeral
+                    sent = True
+                    break
+            except Exception as e:
+                print(f"[kinklist] Failed to send announcement to broadcast channel {bid}: {e}")
+
+        if not sent:
+            print("[kinklist] No broadcast channel configured or send failed.")
+
+        await interaction.response.edit_message(
+            content="✅ Kink list saved! Use `/kinklist` to view it anytime.",
+            embed=None,
+            view=None,
+        )
+
+
+class KinkListCategoryView(discord.ui.View):
+    def __init__(self, user_id: int):
+        super().__init__(timeout=300)
+        self.user_id = user_id
+        options = [
+            discord.SelectOption(
+                label=f"{CATEGORY_EMOJI.get(cat, '')} {cat}".strip(),
+                value=cat,
+            )
+            for cat in list(KINK_CATEGORIES.keys())[:25]
+        ]
+        select = discord.ui.Select(
+            placeholder="Choose a category...",
+            options=options,
+            min_values=1,
+            max_values=1,
+        )
+        select.callback = self.on_category
+        self.add_item(select)
+
+        # Privacy toggle button
+        private = is_kinklist_private(user_id)
+        label = "🔒 Private (Admins only)" if private else "🌐 Public (Anyone can view)"
+        style = discord.ButtonStyle.red if private else discord.ButtonStyle.green
+        btn = discord.ui.Button(label=label, style=style, row=1)
+        btn.callback = self.toggle_privacy
+        self.add_item(btn)
+
+    async def toggle_privacy(self, interaction: discord.Interaction):
+        current = is_kinklist_private(self.user_id)
+        set_kinklist_private(self.user_id, not current)
+        # Refresh the view
+        view = KinkListCategoryView(self.user_id)
+        await interaction.response.edit_message(view=view)
+
+    async def on_category(self, interaction: discord.Interaction):
+        category = interaction.data["values"][0]
+        view = KinkListItemView(self.user_id, category)
+        items = KINK_CATEGORIES.get(category, [])[:4]
+        item_list = "\n".join(f"**{i+1}.** {item}" for i, item in enumerate(items))
+        embed = discord.Embed(
+            title=f"📝 {CATEGORY_EMOJI.get(category, '')} {category}".strip(),
+            description=(
+                "Each dropdown below is labeled with the subject.\n"
+                "Open a dropdown to choose a rating.\n\n"
+                f"**Subjects on this page:**\n{item_list}"
+            ),
+            color=discord.Color.purple(),
+        )
+        await interaction.response.edit_message(embed=embed, view=view)
+
+
 class CounterView(discord.ui.LayoutView):
     """A persistent Components V2 layout: title, optional banner, a
     mutable 'Last Activity' text block, a row of buttons, and a footer —
@@ -659,6 +878,21 @@ class CounterView(discord.ui.LayoutView):
                 )
             container.add_item(link_row)
 
+        # Kink List button under the Link section. Opens an ephemeral interactive
+        # configurator (only the clicker sees it) with category dropdowns.
+        container.add_item(discord.ui.Separator())
+        container.add_item(discord.ui.TextDisplay(f"-  Kink List  -\n{DIVIDER}"))
+        kink_row = discord.ui.ActionRow()
+        kink_btn = discord.ui.Button(
+            label="Kink List",
+            emoji="📝",
+            style=discord.ButtonStyle.secondary,
+            custom_id="kinklist_button",
+        )
+        kink_btn.callback = self._kinklist_callback
+        kink_row.add_item(kink_btn)
+        container.add_item(kink_row)
+
         container.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.small))
         self.footer_display = discord.ui.TextDisplay(state.build_footer_text())
         container.add_item(self.footer_display)
@@ -676,6 +910,18 @@ class CounterView(discord.ui.LayoutView):
             await self._handle_click(interaction, button_id)
 
         return callback
+
+    async def _kinklist_callback(self, interaction: discord.Interaction):
+        """Open ephemeral kink list configurator."""
+        view = KinkListCategoryView(interaction.user.id)
+        embed = discord.Embed(
+            title="📝 Kink List Configurator",
+            description="Select a category below to set ratings for each subject.\n"
+                        "Ratings: Cravings • Favorite • Like • Indifferent • Maybe • Limit\n"
+                        "Only you can see this message. Use `/kinklist` later to view saved lists.",
+            color=discord.Color.purple(),
+        )
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
     async def _handle_click(self, interaction: discord.Interaction, button_id: str):
         gap = self.state.register_click(interaction.user, button_id)
@@ -997,6 +1243,113 @@ async def counter_command(interaction: discord.Interaction):
     sent_message = await interaction.original_response()
     active_counters[sent_message.id] = state
     channel_latest_counter[interaction.channel_id] = sent_message.id
+
+
+@bot.tree.command(name="kinklist", description="View a user's saved kink list (ephemeral)")
+@app_commands.describe(user="Whose list to view (defaults to you)")
+async def kinklist_command(
+    interaction: discord.Interaction,
+    user: Optional[discord.Member] = None,
+):
+    target = user or interaction.user
+
+    # Privacy: users can always view their own list.
+    # If the target has set their list to private, only admins can view it.
+    # If public, anyone can view it.
+    is_self = target.id == interaction.user.id
+    is_admin = (
+        interaction.guild is not None
+        and interaction.user.guild_permissions.administrator
+    )
+    target_private = is_kinklist_private(target.id)
+    if not is_self and target_private and not is_admin:
+        await interaction.response.send_message(
+            "This user's kink list is set to private. Only they and server administrators can view it.",
+            ephemeral=True,
+        )
+        return
+
+    data = get_kinklist(target.id)
+    if not data:
+        await interaction.response.send_message(
+            f"{target.display_name} hasn't configured a kink list yet.\n"
+            "Click the **Kink List** button on the counter message to set one up.",
+            ephemeral=True,
+        )
+        return
+
+    # ANSI colors + bar lengths for an infographic style (closer to classic kinklist visuals)
+    RATING_STYLE = {
+        "Favorite":   ("\u001b[1;33m", 8),  # bright yellow
+        "Like":       ("\u001b[1;32m", 6),  # bright green
+        "Indifferent":("\u001b[0;37m", 4),  # light gray
+        "Maybe":      ("\u001b[1;34m", 3),  # bright blue
+        "Limit":      ("\u001b[1;31m", 2),  # red
+    }
+    RESET = "\u001b[0m"
+    BAR_CHAR = "━"  # smoother continuous bar
+
+    lines = [f"📝 {target.display_name}'s Kink List  (v4.0)\n"]
+    has_any = False
+
+    def strip_ansi(s: str) -> str:
+        import re
+        return re.sub(r"\x1b\[[0-9;]*m", "", s)
+
+    # Build a list of category blocks: each is a list of lines for that category
+    category_blocks = []
+    for cat, ratings in data.items():
+        block_lines = []
+        for item, rating in ratings.items():
+            if rating == "Not Entered" or rating not in RATING_STYLE:
+                continue
+            color, length = RATING_STYLE[rating]
+            bar = BAR_CHAR * length
+            name = item[:12].ljust(12)
+            block_lines.append(f"{name} {color}{bar}{RESET}")
+            has_any = True
+        if block_lines:
+            emoji = CATEGORY_EMOJI.get(cat, "•")
+            header = f"\u001b[1;35m{emoji} {cat}{RESET}"
+            category_blocks.append([header] + block_lines)
+
+    if not has_any:
+        await interaction.response.send_message(
+            f"{target.display_name} has no ratings set yet (all still Not Entered).",
+            ephemeral=True,
+        )
+        return
+
+    # Arrange into 3x3 blocks (9 categories per message)
+    col_width = 26
+    pages = []
+    for page_start in range(0, len(category_blocks), 9):
+        page_blocks = category_blocks[page_start:page_start + 9]
+        page_lines = []
+        for row_start in range(0, len(page_blocks), 3):
+            group = page_blocks[row_start:row_start + 3]
+            max_height = max(len(b) for b in group)
+            for row in range(max_height):
+                row_parts = []
+                for block in group:
+                    if row < len(block):
+                        cell = block[row]
+                        visual_len = len(strip_ansi(cell))
+                        pad = max(1, col_width - visual_len)
+                        row_parts.append(cell + (" " * pad))
+                    else:
+                        row_parts.append(" " * col_width)
+                page_lines.append("".join(row_parts).rstrip())
+            page_lines.append("")
+        pages.append(page_lines)
+
+    # Send each 3x3 page as its own message
+    header = lines[0]
+    first_page = "```ansi\n" + header + "\n" + "\n".join(pages[0]).rstrip() + "\n```"
+    await interaction.response.send_message(first_page, ephemeral=True)
+    for page in pages[1:]:
+        content = "```ansi\n" + "\n".join(page).rstrip() + "\n```"
+        await interaction.followup.send(content, ephemeral=True)
 
 
 @bot.tree.command(name="counts", description="See a user's counts and last-click times on a counter")
