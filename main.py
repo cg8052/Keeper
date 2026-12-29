@@ -335,8 +335,25 @@ RATING_EMOJI = {
     "Limit": "🟥",
 }
 
-# Structured categories based on adhesivecheese classic kinklist
-KINK_CATEGORIES = {
+# Flavor emojis for each category
+CATEGORY_EMOJI = {
+    "Bodies": "🧍",
+    "Clothing": "👗",
+    "Groupings": "👥",
+    "General": "💕",
+    "Ass play": "🍑",
+    "Restrictive": "⛓️",
+    "Toys": "🧸",
+    "Domination": "👑",
+    "No consent": "⚠️",
+    "Taboo": "🚫",
+    "Surrealism": "🦄",
+    "Fluids": "💧",
+    "Degradation": "🗣️",
+    "Touch & Stimulation": "✋",
+    "Misc. Fetish": "✨",
+    "Pain": "🔥",
+}
     "Bodies": ["Skinny", "Chubby", "Small breasts", "Large breasts", "Small cocks", "Large cocks"],
     "Clothing": ["Clothed sex", "Lingerie", "Stockings", "Heels", "Leather", "Latex", "Uniform / costume", "Cross-dressing"],
     "Groupings": ["You and 1 male", "You and 1 female", "You and MtF trans", "You and FtM trans", "You and 1 male, 1 female", "You and 2 males", "You and 2 females", "Orgy"],
@@ -1226,7 +1243,7 @@ async def kinklist_command(
     RESET = "\u001b[0m"
     BAR_CHAR = "━"  # smoother continuous bar
 
-    lines = [f"📝 {target.display_name}'s Kink List  (v3.5)\n"]
+    lines = [f"📝 {target.display_name}'s Kink List  (v3.6)\n"]
     has_any = False
 
     def strip_ansi(s: str) -> str:
@@ -1246,7 +1263,8 @@ async def kinklist_command(
             block_lines.append(f"{name} {color}{bar}{RESET}")
             has_any = True
         if block_lines:
-            header = f"\u001b[1;35m▌ {cat}{RESET}"
+            emoji = CATEGORY_EMOJI.get(cat, "•")
+            header = f"\u001b[1;35m{emoji} {cat}{RESET}"
             category_blocks.append([header] + block_lines)
 
     if not has_any:
