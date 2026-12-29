@@ -324,11 +324,10 @@ _user_data_store: dict = load_user_data()
 def get_persisted_user(user_id: int) -> dict:
     return _user_data_store.setdefault(str(user_id), _empty_user_record())
 
-# Ratings matching kinklist.win, with emoji for visual distinction in dropdowns
-KINK_RATINGS = ["Not Entered", "Cravings", "Favorite", "Like", "Indifferent", "Maybe", "Limit"]
+# Ratings matching adhesivecheese kinklist
+KINK_RATINGS = ["Not Entered", "Favorite", "Like", "Indifferent", "Maybe", "Limit"]
 RATING_EMOJI = {
     "Not Entered": "⬜",
-    "Cravings": "🔴",
     "Favorite": "🟡",
     "Like": "🟢",
     "Indifferent": "⚪",
@@ -336,21 +335,23 @@ RATING_EMOJI = {
     "Limit": "🟥",
 }
 
-# Structured categories inspired by kinklist.win (subset for Discord component limits)
+# Structured categories based on adhesivecheese classic kinklist
 KINK_CATEGORIES = {
-    "Bodies": ["Skinny", "Chubby", "Muscular Partners", "Small breasts", "Large breasts", "Small cocks", "Large cocks", "Voluptuousness", "Twinks", "Tomboys", "Femboys", "Pubic Hair"],
-    "Clothing": ["Clothed sex", "Lingerie", "Stockings", "Heels", "Leather", "Latex", "Uniform / costume", "Cross-dressing", "Masks"],
+    "Bodies": ["Skinny", "Chubby", "Small breasts", "Large breasts", "Small cocks", "Large cocks"],
+    "Clothing": ["Clothed sex", "Lingerie", "Stockings", "Heels", "Leather", "Latex", "Uniform / costume", "Cross-dressing"],
     "Groupings": ["You and 1 male", "You and 1 female", "You and MtF trans", "You and FtM trans", "You and 1 male, 1 female", "You and 2 males", "You and 2 females", "Orgy"],
-    "Relationship Styles": ["Platonic Friendship", "Friends with Benefits (FWB)", "Long-term Relationship (LTR)", "Polyamory / Open Relationships", "Swinging", "No strings attached (NSA)"],
-    "General": ["Romance / Affection", "Handjob / Fingering", "Blowjob", "Deep throat", "Swallowing", "Facials", "Creampie", "Cunnilingus", "Face-sitting", "Edging", "Teasing"],
+    "General": ["Romance / Affection", "Handjob / Fingering", "Blowjob", "Deep throat", "Swallowing", "Facials", "Cunnilingus", "Face-sitting", "Edging", "Teasing"],
     "Ass play": ["Anal toys", "Anal sex/pegging", "Rimming", "Double penetration", "Anal fisting"],
     "Restrictive": ["Gag", "Collar", "Leash", "Chastity", "Bondage (Light)", "Bondage (Heavy)", "Encasement"],
     "Toys": ["Dildos", "Plugs", "Vibrators", "Sounding"],
     "Domination": ["General Dom / General Sub", "Domestic servitude", "Slavery", "Pet play", "DD/lg, MD/lb", "Discipline", "Begging", "Forced orgasm", "Orgasm control", "Orgasm denial", "Power exchange"],
-    "Power and Consent": ["Freeuse", "Consensual Non-Consent (CNC)", "Blackmail / coercion", "Kidnapping", "Drugs", "Alcohol", "Sleep play", "Predator/Prey"],
-    "Taboo": ["Incest", "Age Gap", "Interracial", "Raceplay", "Cheating", "Exhibitionism", "Voyeurism"],
+    "No consent": ["Non-con / rape", "Blackmail / coercion", "Kidnapping", "Drugs", "Alcohol", "Sleep play"],
+    "Taboo": ["Incest", "Age Gap", "Interracial", "Raceplay", "Bestiality", "Necrophilia", "Cheating", "Exhibitionism", "Voyeurism"],
+    "Surrealism": ["Futanari/Futa", "Furry", "Vore", "Transformation", "Tentacles", "Monster or Alien", "Ghost"],
     "Fluids": ["Blood", "Watersports", "Scat", "Lactation", "Diapers", "Cum play"],
     "Degradation": ["Glory hole", "Name calling", "Humiliation"],
+    "Touch & Stimulation": ["Cock/Pussy worship", "Ass worship", "Foot play", "Tickling", "Sensation play", "Electro stimulation"],
+    "Misc. Fetish": ["Fisting", "Gangbang", "Breath play", "Impregnation", "Pregnancy", "Feminization", "Cuckold / Cuckquean"],
     "Pain": ["Light pain", "Heavy pain", "Nipple clamps", "Clothes pins", "Caning", "Flogging", "Gagging / Choking", "Beating", "Spanking", "Cock/Pussy slapping", "Cock/Pussy torture", "Hot Wax", "Scratching", "Biting", "Cutting"],
 }
 
@@ -1216,17 +1217,16 @@ async def kinklist_command(
 
     # ANSI colors + bar lengths for an infographic style (closer to classic kinklist visuals)
     RATING_STYLE = {
-        "Cravings":   ("\u001b[1;91m", 8),
-        "Favorite":   ("\u001b[1;33m", 6),
-        "Like":       ("\u001b[1;32m", 5),
-        "Indifferent":("\u001b[0;37m", 4),
-        "Maybe":      ("\u001b[1;34m", 3),
-        "Limit":      ("\u001b[1;31m", 2),
+        "Favorite":   ("\u001b[1;33m", 8),  # bright yellow
+        "Like":       ("\u001b[1;32m", 6),  # bright green
+        "Indifferent":("\u001b[0;37m", 4),  # light gray
+        "Maybe":      ("\u001b[1;34m", 3),  # bright blue
+        "Limit":      ("\u001b[1;31m", 2),  # red
     }
     RESET = "\u001b[0m"
     BAR_CHAR = "━"  # smoother continuous bar
 
-    lines = [f"📝 {target.display_name}'s Kink List  (v3.4)\n"]
+    lines = [f"📝 {target.display_name}'s Kink List  (v3.5)\n"]
     has_any = False
 
     def strip_ansi(s: str) -> str:
