@@ -1229,6 +1229,21 @@ async def kinklist_command(
     user: Optional[discord.Member] = None,
 ):
     target = user or interaction.user
+
+    # Privacy: users can always view their own list.
+    # Only server administrators can view someone else's.
+    is_self = target.id == interaction.user.id
+    is_admin = (
+        interaction.guild is not None
+        and interaction.user.guild_permissions.administrator
+    )
+    if not is_self and not is_admin:
+        await interaction.response.send_message(
+            "You can only view your own kink list. Only server administrators can view other users' lists.",
+            ephemeral=True,
+        )
+        return
+
     data = get_kinklist(target.id)
     if not data:
         await interaction.response.send_message(
@@ -1249,7 +1264,7 @@ async def kinklist_command(
     RESET = "\u001b[0m"
     BAR_CHAR = "━"  # smoother continuous bar
 
-    lines = [f"📝 {target.display_name}'s Kink List  (v3.7)\n"]
+    lines = [f"📝 {target.display_name}'s Kink List  (v3.8)\n"]
     has_any = False
 
     def strip_ansi(s: str) -> str:
