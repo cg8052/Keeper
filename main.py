@@ -682,7 +682,7 @@ class KinkRatingSelect(discord.ui.Select):
         items = KINK_CATEGORIES.get(self.category, [])[:4]
         item_list = "\n".join(f"**{i+1}.** {item}" for i, item in enumerate(items))
         embed = discord.Embed(
-            title=f"📝 {self.category}",
+            title=f"📝 {CATEGORY_EMOJI.get(self.category, '')} {self.category}".strip(),
             description=(
                 f"Updated **{self.item}** → **{rating}**\n\n"
                 f"**Subjects on this page:**\n{item_list}"
@@ -750,7 +750,10 @@ class KinkListCategoryView(discord.ui.View):
         super().__init__(timeout=300)
         self.user_id = user_id
         options = [
-            discord.SelectOption(label=cat, value=cat)
+            discord.SelectOption(
+                label=f"{CATEGORY_EMOJI.get(cat, '')} {cat}".strip(),
+                value=cat,
+            )
             for cat in list(KINK_CATEGORIES.keys())[:25]
         ]
         select = discord.ui.Select(
@@ -768,7 +771,7 @@ class KinkListCategoryView(discord.ui.View):
         items = KINK_CATEGORIES.get(category, [])[:4]
         item_list = "\n".join(f"**{i+1}.** {item}" for i, item in enumerate(items))
         embed = discord.Embed(
-            title=f"📝 {category}",
+            title=f"📝 {CATEGORY_EMOJI.get(category, '')} {category}".strip(),
             description=(
                 "Each dropdown below is labeled with the subject.\n"
                 "Open a dropdown to choose a rating.\n\n"
@@ -1246,7 +1249,7 @@ async def kinklist_command(
     RESET = "\u001b[0m"
     BAR_CHAR = "━"  # smoother continuous bar
 
-    lines = [f"📝 {target.display_name}'s Kink List  (v3.6)\n"]
+    lines = [f"📝 {target.display_name}'s Kink List  (v3.7)\n"]
     has_any = False
 
     def strip_ansi(s: str) -> str:
