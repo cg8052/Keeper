@@ -296,7 +296,7 @@ USER_DATA_PATH = Path(__file__).parent / "user_data.json"
 
 
 def _empty_user_record() -> dict:
-    return {"soft_counts": {}, "lifetime_counts": {}, "toggle_states": {}, "last_click": {}, "kinklist": {}}
+    return {"soft_counts": {}, "lifetime_counts": {}, "toggle_states": {}, "last_click": {}, "kinklist": {}, "kinklist_private": True}
 
 
 def load_user_data() -> dict:
@@ -377,6 +377,14 @@ KINK_CATEGORIES = {
 
 def get_kinklist(user_id: int) -> dict:
     return get_persisted_user(user_id).get("kinklist", {})
+
+def is_kinklist_private(user_id: int) -> bool:
+    return get_persisted_user(user_id).get("kinklist_private", True)
+
+def set_kinklist_private(user_id: int, private: bool) -> None:
+    entry = get_persisted_user(user_id)
+    entry["kinklist_private"] = private
+    save_user_data()
 
 def set_kink_rating(user_id: int, category: str, item: str, rating: str) -> None:
     entry = get_persisted_user(user_id)
@@ -764,6 +772,21 @@ class KinkListCategoryView(discord.ui.View):
         )
         select.callback = self.on_category
         self.add_item(select)
+
+        # Privacy toggle button
+        private = is_kinklist_private(user_id)
+        label = "🔒 Private (Admins only)" if private else "🌐 Public (Anyone can view)"
+        style = discord.ButtonStyle.red if private else discord.ButtonStyle.green
+        btn = discord.ui.Button(label=label, style=style, row=1)
+        btn.callback = self.toggle_privacy
+        self.add_item(btn)
+
+    async def toggle_privacy(self, interaction: discord.Interaction):
+        current = is_kinklist_private(self.user_id)
+        set_kinklist_private(self.user_id, not current)
+        # Refresh the view
+        view = KinkListCategoryView(self.user_id)
+        await interaction.response.edit_message(view=view)
 
     async def on_category(self, interaction: discord.Interaction):
         category = interaction.data["values"][0]
@@ -1231,15 +1254,17 @@ async def kinklist_command(
     target = user or interaction.user
 
     # Privacy: users can always view their own list.
-    # Only server administrators can view someone else's.
+    # If the target has set their list to private, only admins can view it.
+    # If public, anyone can view it.
     is_self = target.id == interaction.user.id
     is_admin = (
         interaction.guild is not None
         and interaction.user.guild_permissions.administrator
     )
-    if not is_self and not is_admin:
+    target_private = is_kinklist_private(target.id)
+    if not is_self and target_private and not is_admin:
         await interaction.response.send_message(
-            "You can only view your own kink list. Only server administrators can view other users' lists.",
+            "This user's kink list is set to private. Only they and server administrators can view it.",
             ephemeral=True,
         )
         return
@@ -1264,7 +1289,7 @@ async def kinklist_command(
     RESET = "\u001b[0m"
     BAR_CHAR = "━"  # smoother continuous bar
 
-    lines = [f"📝 {target.display_name}'s Kink List  (v3.8)\n"]
+    lines = [f"📝 {target.display_name}'s Kink List  (v3.9)\n"]
     has_any = False
 
     def strip_ansi(s: str) -> str:
