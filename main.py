@@ -296,7 +296,7 @@ USER_DATA_PATH = Path(__file__).parent / "user_data.json"
 
 
 def _empty_user_record() -> dict:
-    return {"soft_counts": {}, "lifetime_counts": {}, "toggle_states": {}, "last_click": {}, "kinklist": {}, "kinklist_private": True}
+    return {"soft_counts": {}, "lifetime_counts": {}, "toggle_states": {}, "last_click": {}, "kinklist": {}, "kinklist_private": False}
 
 
 def load_user_data() -> dict:
@@ -379,7 +379,7 @@ def get_kinklist(user_id: int) -> dict:
     return get_persisted_user(user_id).get("kinklist", {})
 
 def is_kinklist_private(user_id: int) -> bool:
-    return get_persisted_user(user_id).get("kinklist_private", True)
+    return get_persisted_user(user_id).get("kinklist_private", False)
 
 def set_kinklist_private(user_id: int, private: bool) -> None:
     entry = get_persisted_user(user_id)
@@ -1289,7 +1289,7 @@ async def kinklist_command(
     RESET = "\u001b[0m"
     BAR_CHAR = "━"  # smoother continuous bar
 
-    lines = [f"📝 {target.display_name}'s Kink List  (v3.9)\n"]
+    lines = [f"📝 {target.display_name}'s Kink List  (v4.0)\n"]
     has_any = False
 
     def strip_ansi(s: str) -> str:
